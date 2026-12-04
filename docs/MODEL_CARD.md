@@ -15,6 +15,30 @@ tags:
 ## Model Overview
 `repofix-qwen25-coder-1.5b-qlora-v0` is a 4-bit NF4 QLoRA adapter fine-tuned on top of `Qwen/Qwen2.5-Coder-1.5B-Instruct` for repository-aware bug diagnosis and unified diff patch synthesis inside **RepoFix AI**.
 
+## Quick Start (Python / PEFT)
+
+```python
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import PeftModel
+
+base_id = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+adapter_id = "gopichand55k/repofix-qwen25-coder-1.5b-qlora-v0"
+
+tokenizer = AutoTokenizer.from_pretrained(base_id)
+base_model = AutoModelForCausalLM.from_pretrained(base_id, torch_dtype=torch.float16, device_map="auto")
+model = PeftModel.from_pretrained(base_model, adapter_id)
+
+messages = [
+    {"role": "system", "content": "You are RepoFix AI, a repository-aware software engineering assistant. Output valid unified diffs."},
+    {"role": "user", "content": "Task: repair\\nRepository: example/app\\nIssue: apply_discount returns wrong discounted price for percentage discounts"}
+]
+text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+inputs = tokenizer([text], return_tensors="pt").to(model.device)
+out = model.generate(**inputs, max_new_tokens=256)
+print(tokenizer.decode(out[0][inputs.input_ids.shape[1]:], skip_special_tokens=True))
+```
+
 ## Training Configuration
 
 - **Base Model:** `Qwen/Qwen2.5-Coder-1.5B-Instruct` (1.54B total parameters)
