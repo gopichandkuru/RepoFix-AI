@@ -1,5 +1,21 @@
 import difflib
 from pathlib import Path
+
+def _auto_resolve_repo_path(raw_val: str) -> Path:
+    import hashlib, re, subprocess
+    val = str(raw_val).strip()
+    if re.match(r"^(https?://|git@)", val):
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", val.rstrip("/"))[-36:]
+        h = hashlib.sha256(val.encode("utf-8")).hexdigest()[:8]
+        dest = Path("/tmp/repofix_clones") / f"{slug}_{h}"
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(["git", "clone", "--depth", "1", val, str(dest)], capture_output=True, text=True, timeout=120)
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout).strip() or "git clone failed")
+        return dest
+    return Path(val).expanduser()
+
 import streamlit as st
 
 from agent.patch_validator import validate_unified_diff

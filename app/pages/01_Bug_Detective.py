@@ -142,25 +142,20 @@ if st.button("Analyze Bug →", type="primary"):
             repo_dir = _resolve_repo(repo_input)
             ing = ingest_directory(repo_dir)
             files = getattr(ing, "files", ing)
-            bm25_idx = build_bm25_index(files)
-            hits = search_bm25(bm25_idx, issue_text, top_k=int(top_k))
-            hit_files = [getattr(h, "file_path", getattr(h, "path", str(h))) for h in hits]
-            if use_graph:
-                graph = build_code_graph(files)
-                candidates = expand_with_graph(graph, hit_files, max_hops=1)
-            else:
-                candidates = [
-                    {"file": getattr(h, "file_path", getattr(h, "path", str(h))), "score": float(getattr(h, "score", 1.0))}
-                    for h in hits
-                ]
-            diagnosis = _call_diagnose(repo_dir, candidates, issue_text)
+            report = diag_mod.run_retrieval_diagnosis(
+                repo_dir=repo_dir,
+                issue_text=issue_text,
+                use_graph=use_graph,
+                top_k=int(top_k),
+            )
+            diagnosis = report.model_dump() if hasattr(report, "model_dump") else report.dict()
 
         st.success(f"Analyzed `{repo_dir}` • {len(files)} files indexed")
 
         scores_map = {}
-        for idx, h in enumerate(hits):
-            fname = Path(getattr(h, "file_path", getattr(h, "path", str(h)))).name
-            scores_map[fname] = float(getattr(h, "score", max(0.1, 1.0 - idx * 0.1)))
+        for idx, f_item in enumerate(diagnosis.get("findings", [])):
+            fname = Path(f_item.get("file", f"item_{idx}")).name
+            scores_map[fname] = max(0.2, 1.0 - idx * 0.25)
         if scores_map:
             st.markdown("**BM25 Candidate Relevance Chart**")
             st.bar_chart(pd.DataFrame({"BM25 Score": list(scores_map.values())}, index=list(scores_map.keys())), height=210)
