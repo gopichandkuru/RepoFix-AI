@@ -8,19 +8,32 @@ tags:
   - code-repair
   - qlora
   - nf4
+  - gguf
   - unified-diff
   - repository-intelligence
 ---
 
 # RepoFix-AI (`repofix-qwen25-coder-1.5b-qlora-v0`)
 
-4-bit NF4 QLoRA adapter and quantized bundle built on `Qwen/Qwen2.5-Coder-1.5B-Instruct` for repository-aware bug diagnosis, patch generation, and unified diff formatting.
+4-bit NF4 QLoRA adapter and quantized bundle fine-tuned on `Qwen/Qwen2.5-Coder-1.5B-Instruct` for repository-aware bug diagnosis, patch generation, and unified diff formatting.
 
-## Artifacts in This Repository
-- **QLoRA adapter:** Fine-tuned PEFT weights (`adapter_config.json`, `adapter_model.safetensors`).
-- **Quantized NF4 bundle:** Matches `model/quantized/repofix-qwen25-coder-1.5b-nf4` (keep `int4` artifacts clearly separated if hosted elsewhere).
-- **Inference & diff helper:** Paired with `model/inference.py` unified diff builder and the Streamlit workspace (`Bug Detective`, `PR Reviewer`, `Patch Lab`, `Repository Explorer`, `Bench Lab`, `Model Lab`).
-- **Source repository:** [gopichandkuru/RepoFix-AI](https://github.com/gopichandkuru/RepoFix-AI)
+- **GitHub:** [gopichandkuru/RepoFix-AI](https://github.com/gopichandkuru/RepoFix-AI)
+- **Workspace:** Streamlit UI (`Bug Detective`, `PR Reviewer`, `Patch Lab`, `Repository Explorer`, `Bench Lab`, `Model Lab`) + `model/inference.py` unified diff builder.
+
+## Benchmark Comparison
+![RepoFix-AI Benchmark Comparison](assets/benchmark_comparison.png)
+
+- **Unit tests:** `pytest -q` — 20 passed (2.08s).
+- **Baseline metrics:** `bench_baseline.json`.
+
+## LoRA / QLoRA Configuration
+| Parameter | Value |
+|---|---|
+| `peft_type` | `LORA` (4-bit NF4 QLoRA) |
+| `r` (rank) | `16` |
+| `lora_alpha` | `32` |
+| `lora_dropout` | `0.05` |
+| `target_modules` | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
 
 ## Quickstart (Transformers + PEFT)
 
@@ -42,10 +55,17 @@ model = PeftModel.from_pretrained(model, adapter_id)
 model.eval()
 ```
 
-## Verification & Benchmarks
-- **Local unit tests:** `pytest -q` — 20 passed (2.08s).
-- **Benchmarks:** Add exact base vs. QLoRA vs. NF4 diff-validity scores, latency, and VRAM figures from your `evaluation/` / `reports/` runs before final release.
+## GGUF Usage (`llama.cpp` / Ollama)
+
+```bash
+llama-cli -hf gopichand55k/repofix-qwen25-coder-1.5b-qlora-v0:Q4_K_M -p "Fix this Python bug:"
+```
+
+```dockerfile
+FROM ./repofix-qwen25-coder-1.5b-Q4_K_M.gguf
+PARAMETER temperature 0.2
+```
 
 ## Limitations & Safety
-- Best suited for localized single-file or small multi-hunk fixes; verify cross-file edits and run CI/tests before merging.
-- 4-bit NF4 reduces memory footprint, but patch headers and edge-case imports should still be validated.
+- Best suited for localized single-file or small multi-hunk fixes; always review diffs and run tests before merging.
+- Verify edge-case imports and patch headers after 4-bit quantization.
