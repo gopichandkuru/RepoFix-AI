@@ -9,3 +9,4 @@ model/adapters/
 *.bin
 *.gguf
 .env
+exports/
